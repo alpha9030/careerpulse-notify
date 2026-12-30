@@ -27,6 +27,7 @@
         <option value="forest">Theme: Emerald</option>
       </select>
       <button id="scanBtn" class="btn btn-primary" title="Scan all enabled sources now">Scan Now</button>
+      <button id="applicationsBtn" class="btn btn-secondary" title="View all companies you applied to">My Applications (<span id="appsBadge">0</span>)</button>
       <button id="resumeBtn" class="btn btn-secondary" title="Resume screening & how to apply guide">Resume &amp; Apply Guide</button>
       <button id="careersBtn" class="btn btn-secondary" title="Direct links to company career pages">Company Careers</button>
       <button id="notifyPermBtn" class="btn btn-secondary" title="Enable browser desktop alerts">Desktop Alerts</button>
@@ -114,6 +115,13 @@
         <option value="All">All Experience</option>
         <option value="Fresher">Fresher / Entry / Student</option>
         <option value="Experienced">Experienced</option>
+      </select>
+      <select id="appStatusFilter" aria-label="Filter by application status">
+        <option value="All">All Statuses</option>
+        <option value="Applied">Applied</option>
+        <option value="OA">OA / Test</option>
+        <option value="Interview">Interview</option>
+        <option value="Offer">Offer</option>
       </select>
       <select id="maxAgeFilter" aria-label="Filter by freshness">
         <option value="1">Last 24 Hours</option>
@@ -205,6 +213,20 @@
           Direct links to official company career portals. Companies with a green <strong>Live Feed Active</strong> badge are also automatically scanned into your live feed.
         </p>
         <div id="companyCareersGrid" class="careers-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Applications Tracker Modal -->
+  <div id="applicationsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>My Applications &amp; Company Status</h2>
+        <button class="close-btn" data-close="applicationsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="appsSummary" class="apps-summary"></div>
+        <div id="appsList" class="sources-list"></div>
       </div>
     </div>
   </div>

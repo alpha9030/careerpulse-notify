@@ -217,10 +217,88 @@ function saveTracker(map) {
 
 window.setAppStatus = (fingerprint, status) => {
   const map = loadTracker();
-  if (!status) delete map[fingerprint];
-  else map[fingerprint] = status;
+  if (!status) {
+    delete map[fingerprint];
+  } else {
+    const notice = state.notices.find((n) => n.fingerprint === fingerprint);
+    const existing = typeof map[fingerprint] === "object" ? map[fingerprint] : {};
+    map[fingerprint] = {
+      status,
+      title: notice?.title || existing.title || "Role",
+      company: notice?.company || existing.company || "Company",
+      url: notice?.url || existing.url || "#",
+      platform: notice?.platform || existing.platform || "",
+      updated_at: new Date().toISOString(),
+    };
+  }
   saveTracker(map);
+  updateAppsBadge();
+  if (!el("applicationsModal").classList.contains("hidden")) {
+    renderApplicationsModal();
+  }
 };
+
+function getTrackerStatus(entry) {
+  if (!entry) return "";
+  return typeof entry === "string" ? entry : entry.status || "";
+}
+
+function updateAppsBadge() {
+  const map = loadTracker();
+  const count = Object.values(map).filter((v) => getTrackerStatus(v)).length;
+  const badge = el("appsBadge");
+  if (badge) badge.textContent = count;
+}
+
+function renderApplicationsModal() {
+  const map = loadTracker();
+  const entries = Object.entries(map)
+    .map(([fp, val]) => {
+      const obj = typeof val === "string" ? { status: val, title: "Tracked Role", company: "Company", url: "#", updated_at: "" } : val;
+      return { fp, ...obj };
+    })
+    .filter((e) => e.status)
+    .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
+
+  const counts = { Applied: 0, OA: 0, Interview: 0, Offer: 0 };
+  entries.forEach((e) => {
+    if (counts[e.status] !== undefined) counts[e.status] += 1;
+  });
+
+  el("appsSummary").innerHTML = `
+    <span class="pill pill-job">Applied: ${counts.Applied}</span>
+    <span class="pill pill-hybrid">OA / Test: ${counts.OA}</span>
+    <span class="pill pill-intern">Interview: ${counts.Interview}</span>
+    <span class="pill pill-remote">Offer: ${counts.Offer}</span>
+  `;
+
+  const list = el("appsList");
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-state"><h3>No applications tracked yet</h3><p>Use the <strong>Track</strong> dropdown on any job card to mark it as Applied, OA, Interview, or Offer.</p></div>`;
+    return;
+  }
+
+  list.innerHTML = entries
+    .map(
+      (e) => `
+    <div class="source-item">
+      <div class="source-meta">
+        <strong>${escapeHtml(e.company)} — <a href="${escapeHtml(e.url)}" target="_blank" rel="noopener" style="color:var(--link-accent); text-decoration:none;">${escapeHtml(e.title)} ↗</a></strong>
+        <span class="hint">${e.platform ? `${escapeHtml(e.platform)} • ` : ""}Updated: ${escapeHtml(formatTime(e.updated_at))}</span>
+      </div>
+      <div class="source-controls">
+        <select class="tracker-select" onchange="setAppStatus('${escapeHtml(e.fp)}', this.value); loadNotices();">
+          <option value="Applied" ${e.status === "Applied" ? "selected" : ""}>Applied</option>
+          <option value="OA" ${e.status === "OA" ? "selected" : ""}>OA / Test</option>
+          <option value="Interview" ${e.status === "Interview" ? "selected" : ""}>Interview</option>
+          <option value="Offer" ${e.status === "Offer" ? "selected" : ""}>Offer</option>
+        </select>
+        <button class="btn btn-sm btn-danger" onclick="setAppStatus('${escapeHtml(e.fp)}', ''); loadNotices();">Remove</button>
+      </div>
+    </div>`
+    )
+    .join("");
+}
 
 window.copyNoticeLink = async (url) => {
   try {
@@ -249,7 +327,7 @@ function renderNotices(notices) {
     .map((n) => {
       const typeClass = n.job_type === "Internship" ? "pill-intern" : "pill-job";
       const wmClass = workModeClass(n.work_mode);
-      const appStatus = tracker[n.fingerprint] || "";
+      const appStatus = getTrackerStatus(tracker[n.fingerprint]);
       const expBadge =
         n.experience_level === "Fresher"
           ? '<span class="pill pill-remote">Fresher / Entry</span>'
@@ -433,8 +511,16 @@ function filterByCareerChoice(notices) {
   });
 }
 
+function filterByAppStatus(notices) {
+  const wanted = el("appStatusFilter")?.value || "All";
+  if (wanted === "All") return notices;
+  const tracker = loadTracker();
+  return notices.filter((n) => getTrackerStatus(tracker[n.fingerprint]) === wanted);
+}
+
 async function loadNotices() {
   renderCareerLinksPanel();
+  updateAppsBadge();
   const params = new URLSearchParams({
     search: el("searchInput").value.trim(),
     platform: el("platformFilter").value,
@@ -448,7 +534,7 @@ async function loadNotices() {
   });
   const res = await fetch(`/api/notices?${params.toString()}`);
   const data = await res.json();
-  state.notices = filterByCareerChoice(data.notices || []);
+  state.notices = filterByAppStatus(filterByCareerChoice(data.notices || []));
   updateStats(data.stats);
   if (data.scan_state?.last_scan_at) {
     el("lastScanText").textContent = `Last scan: ${formatTime(data.scan_state.last_scan_at)}`;
@@ -668,8 +754,13 @@ el("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadNotices, 180);
 });
-["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "expFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
+["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "expFilter", "appStatusFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
   el(id).addEventListener("change", loadNotices);
+});
+
+el("applicationsBtn").addEventListener("click", () => {
+  renderApplicationsModal();
+  el("applicationsModal").classList.remove("hidden");
 });
 
 el("scanBtn").addEventListener("click", async () => {
@@ -949,6 +1040,7 @@ el("resetFiltersBtn").addEventListener("click", () => {
   el("jobTypeFilter").value = "All";
   el("workModeFilter").value = "All";
   el("expFilter").value = "All";
+  el("appStatusFilter").value = "All";
   el("maxAgeFilter").value = "2";
   el("unreadOnly").checked = false;
   el("savedOnly").checked = false;

@@ -772,6 +772,12 @@ textarea:focus {
   font-size: 0.82rem;
 }
 
+.apps-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .sources-list {
   display: grid;
   gap: 10px;
