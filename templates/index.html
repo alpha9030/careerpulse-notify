@@ -20,6 +20,12 @@
         <span class="dot"></span>
         <span id="liveText">Connecting...</span>
       </span>
+      <select id="themeSelect" class="theme-select" aria-label="Choose theme" title="Switch website theme">
+        <option value="dark">Theme: Midnight</option>
+        <option value="light">Theme: Light</option>
+        <option value="ocean">Theme: Ocean</option>
+        <option value="forest">Theme: Emerald</option>
+      </select>
       <button id="scanBtn" class="btn btn-primary" title="Scan all enabled sources now">Scan Now</button>
       <button id="resumeBtn" class="btn btn-secondary" title="Resume screening & how to apply guide">Resume &amp; Apply Guide</button>
       <button id="careersBtn" class="btn btn-secondary" title="Direct links to company career pages">Company Careers</button>
@@ -32,23 +38,23 @@
 
   <main class="container">
     <section class="stats-grid">
-      <div class="stat-card accent-blue">
+      <div class="stat-card accent-blue clickable" data-stat-filter="unread" title="Click to filter Unread notices">
         <span class="stat-label">Unread Notices</span>
         <strong id="statUnread" class="stat-value">0</strong>
       </div>
-      <div class="stat-card accent-green">
+      <div class="stat-card accent-green clickable" data-stat-filter="today" title="Click to show Last 24 Hours updates">
         <span class="stat-label">Today's Updates</span>
         <strong id="stat-value-today" class="stat-value">0</strong>
       </div>
-      <div class="stat-card accent-purple">
+      <div class="stat-card accent-purple clickable" data-stat-filter="internships" title="Click to filter Internships">
         <span class="stat-label">Internships</span>
         <strong id="statInternships" class="stat-value">0</strong>
       </div>
-      <div class="stat-card accent-teal">
+      <div class="stat-card accent-teal clickable" data-stat-filter="remote" title="Click to filter Remote roles">
         <span class="stat-label">Remote &amp; Hybrid</span>
         <strong id="statRemoteHybrid" class="stat-value">0</strong>
       </div>
-      <div class="stat-card accent-amber">
+      <div class="stat-card accent-amber clickable" data-stat-filter="saved" title="Click to filter Saved notices">
         <span class="stat-label">Saved</span>
         <strong id="statSaved" class="stat-value">0</strong>
       </div>
@@ -122,6 +128,7 @@
         <input id="savedOnly" type="checkbox" />
         <span>Saved</span>
       </label>
+      <button id="resetFiltersBtn" class="btn btn-ghost" title="Reset all filters">Reset</button>
       <button id="markAllReadBtn" class="btn btn-ghost">Mark All Read</button>
     </section>
 

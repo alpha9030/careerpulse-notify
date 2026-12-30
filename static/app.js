@@ -103,6 +103,33 @@ const CAREER_PROFILES = {
   },
 };
 
+const THEME_KEY = "careerpulse_theme_v1";
+
+function applyTheme(theme) {
+  const chosen = ["dark", "light", "ocean", "forest"].includes(theme) ? theme : "dark";
+  document.documentElement.setAttribute("data-theme", chosen);
+  const sel = el("themeSelect");
+  if (sel) sel.value = chosen;
+  try {
+    localStorage.setItem(THEME_KEY, chosen);
+  } catch (_) {}
+}
+
+function initTheme() {
+  let saved = "dark";
+  try {
+    saved = localStorage.getItem(THEME_KEY) || "dark";
+  } catch (_) {}
+  applyTheme(saved);
+  const sel = el("themeSelect");
+  if (sel) {
+    sel.addEventListener("change", () => {
+      applyTheme(sel.value);
+      showToast("Theme updated", `Switched to ${sel.options[sel.selectedIndex].text}`);
+    });
+  }
+}
+
 const el = (id) => document.getElementById(id);
 
 function escapeHtml(str) {
@@ -915,7 +942,49 @@ el("settingsForm").addEventListener("submit", async (e) => {
   await loadNotices();
 });
 
+el("resetFiltersBtn").addEventListener("click", () => {
+  el("careerChoiceSelect").value = "all";
+  el("searchInput").value = "";
+  el("platformFilter").value = "All";
+  el("jobTypeFilter").value = "All";
+  el("workModeFilter").value = "All";
+  el("expFilter").value = "All";
+  el("maxAgeFilter").value = "2";
+  el("unreadOnly").checked = false;
+  el("savedOnly").checked = false;
+  document.querySelectorAll(".stat-card").forEach((c) => c.classList.remove("active-stat"));
+  loadNotices();
+  showToast("Filters reset", "Showing all live updates from the last 48 hours.");
+});
+
+document.querySelectorAll(".stat-card[data-stat-filter]").forEach((card) => {
+  card.addEventListener("click", () => {
+    const mode = card.dataset.statFilter;
+    document.querySelectorAll(".stat-card").forEach((c) => c.classList.remove("active-stat"));
+    card.classList.add("active-stat");
+    if (mode === "unread") {
+      el("unreadOnly").checked = !el("unreadOnly").checked;
+    } else if (mode === "today") {
+      el("maxAgeFilter").value = "1";
+    } else if (mode === "internships") {
+      el("jobTypeFilter").value = el("jobTypeFilter").value === "Internship" ? "All" : "Internship";
+    } else if (mode === "remote") {
+      el("workModeFilter").value = el("workModeFilter").value === "Remote" ? "All" : "Remote";
+    } else if (mode === "saved") {
+      el("savedOnly").checked = !el("savedOnly").checked;
+    }
+    loadNotices();
+  });
+});
+
+el("resBranch").addEventListener("change", () => {
+  if (!el("resumeResult").classList.contains("hidden")) {
+    el("analyzeResumeBtn").click();
+  }
+});
+
 // Boot
+initTheme();
 connectSSE();
 loadSettings();
 loadQuickCareers();
