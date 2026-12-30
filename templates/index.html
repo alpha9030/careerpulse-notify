@@ -21,6 +21,7 @@
         <span id="liveText">Connecting...</span>
       </span>
       <button id="scanBtn" class="btn btn-primary" title="Scan all enabled sources now">Scan Now</button>
+      <button id="resumeBtn" class="btn btn-secondary" title="Resume screening & how to apply guide">Resume &amp; Apply Guide</button>
       <button id="careersBtn" class="btn btn-secondary" title="Direct links to company career pages">Company Careers</button>
       <button id="notifyPermBtn" class="btn btn-secondary" title="Enable browser desktop alerts">Desktop Alerts</button>
       <button id="soundBtn" class="btn btn-secondary" title="Toggle alert chime">Sound: On</button>
@@ -197,6 +198,52 @@
           Direct links to official company career portals. Companies with a green <strong>Live Feed Active</strong> badge are also automatically scanned into your live feed.
         </p>
         <div id="companyCareersGrid" class="careers-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resume Screening & How-to-Apply Modal -->
+  <div id="resumeModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>Resume Screener &amp; How to Apply (All Branches)</h2>
+        <button class="close-btn" data-close="resumeModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-form">
+          <div class="form-row-2">
+            <label>
+              <span>Your Degree / Branch</span>
+              <select id="resBranch">
+                <option value="btech">B.Tech / B.E (CS, IT, ECE, EE, Mech, Civil)</option>
+                <option value="mtech">M.Tech / M.E</option>
+                <option value="bca">BCA (Bachelor of Computer Applications)</option>
+                <option value="mca">MCA (Master of Computer Applications)</option>
+                <option value="bba">BBA (Bachelor of Business Administration)</option>
+                <option value="mba">MBA / PGDM (Finance, Marketing, HR, Ops, Analytics)</option>
+                <option value="bsc">B.Sc / M.Sc (CS, IT, Data Science, Math, Stats)</option>
+                <option value="bcom">B.Com / M.Com (Accounting, Finance, Taxation)</option>
+                <option value="other">Other Degree / Diploma</option>
+              </select>
+            </label>
+            <label>
+              <span>Target Role / Career Choice</span>
+              <input id="resRole" type="text" placeholder="e.g. Software Engineer, Data Analyst, Business Analyst, HR, Finance..." />
+            </label>
+          </div>
+          <label>
+            <span>Company Job Requirements / Description (paste JD or click "Screen Resume" on any job)</span>
+            <textarea id="resJd" rows="4" placeholder="Paste the job requirements, skills, eligibility, or role summary here..."></textarea>
+          </label>
+          <label>
+            <span>Your Current Resume Text / Skills / Projects</span>
+            <textarea id="resText" rows="5" placeholder="Paste your resume summary, skills, projects, internships, and CGPA/achievements..."></textarea>
+          </label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="analyzeResumeBtn" type="button" class="btn btn-primary">Analyze Resume &amp; Get Shortlist Tips</button>
+          </div>
+        </div>
+        <div id="resumeResult" class="resume-result hidden"></div>
       </div>
     </div>
   </div>

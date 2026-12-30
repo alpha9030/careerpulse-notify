@@ -261,6 +261,7 @@ function renderNotices(notices) {
               <option value="Interview" ${appStatus === "Interview" ? "selected" : ""}>Interview</option>
               <option value="Offer" ${appStatus === "Offer" ? "selected" : ""}>Offer</option>
             </select>
+            <button class="btn btn-sm" onclick="openResumeForNotice(${n.id})">Screen Resume</button>
             <button class="btn btn-sm" onclick="markRead(${n.id}, ${!n.is_read})">
               ${n.is_read ? "Mark Unread" : "Mark Read"}
             </button>
@@ -676,6 +677,183 @@ el("soundBtn").addEventListener("click", async () => {
 el("careersBtn").addEventListener("click", async () => {
   await loadCompanyCareers();
   el("careersModal").classList.remove("hidden");
+});
+
+const BRANCH_GUIDES = {
+  btech: {
+    name: "B.Tech / B.E",
+    mustHave: ["dsa", "git", "sql", "oops", "problem solving", "project", "internship", "api"],
+    tips: [
+      "Put 2–3 deployed projects with GitHub/live links and measurable impact (e.g., 'Reduced API latency by 35%').",
+      "Highlight DSA / LeetCode / Hackathon rank + core CS subjects (OS, DBMS, CN, OOPS) for technical screening.",
+      "Keep resume strictly 1 page, single-column ATS format (no tables/icons) with CGPA clearly listed if >= 7.0.",
+    ],
+    whereApply: "Company Career Portals, Superset / Campus Placement, LinkedIn Referrals, Unstop Hackathons, Naukri, Wellfound.",
+  },
+  mtech: {
+    name: "M.Tech / M.E",
+    mustHave: ["research", "architecture", "system design", "python", "sql", "publication", "optimization"],
+    tips: [
+      "Lead with your M.Tech thesis/capstone project, architecture decisions, and performance benchmarks.",
+      "Emphasize specialization depth (AI/ML, VLSI, Cloud, Security) and any teaching/research assistantship.",
+      "Tailor summary to show production-readiness alongside research depth.",
+    ],
+    whereApply: "R&D Wings (NVIDIA, Qualcomm, Intel, Adobe, Microsoft, IBM), Company Career Portals, LinkedIn, Campus Drives.",
+  },
+  bca: {
+    name: "BCA",
+    mustHave: ["html", "css", "javascript", "python", "java", "sql", "react", "git", "project"],
+    tips: [
+      "Compensate for a 3-year degree by showcasing 3 strong live full-stack/software projects and certifications.",
+      "List practical skills first (Languages, Frameworks, Databases, Git) before Education.",
+      "Highlight internships, freelance work, or open-source contributions to stand out in ATS.",
+    ],
+    whereApply: "Startups (Wellfound, Internshala), Service Companies (TCS Smart Hiring, Wipro WILP, Infosys, Accenture), Naukri, Telegram Freshers Channels.",
+  },
+  mca: {
+    name: "MCA",
+    mustHave: ["java", "python", "sql", "react", "spring", "node", "git", "rest api", "oops"],
+    tips: [
+      "Position your MCA degree alongside B.Tech equivalents—highlight end-to-end software development projects.",
+      "Include database design (SQL/PostgreSQL/MongoDB), REST APIs, and cloud deployment (AWS/Render/Docker).",
+      "Quantify internship/academic project outcomes and include GitHub + live demo links.",
+    ],
+    whereApply: "Product & Service Portals (TCS, Infosys, Cognizant, Capgemini, Zoho, Freshworks), LinkedIn, Naukri, Superset.",
+  },
+  bba: {
+    name: "BBA",
+    mustHave: ["excel", "communication", "analysis", "crm", "presentation", "marketing", "operations", "internship"],
+    tips: [
+      "Highlight business impact with numbers (e.g., 'Grew campus event footfall by 40%', 'Analyzed 5,000+ sales rows in Excel').",
+      "Add tools recruiters search for: MS Excel (Pivot/VLOOKUP), PowerPoint, SQL/Power BI basics, Google Analytics, CRM.",
+      "Include leadership in college clubs, case competitions, and sales/marketing/ops internships.",
+    ],
+    whereApply: "Deloitte, EY, KPMG, PwC, Accenture, Zomato, Swiggy, Flipkart, Unstop Case Competitions, Internshala, LinkedIn.",
+  },
+  mba: {
+    name: "MBA / PGDM",
+    mustHave: ["strategy", "excel", "sql", "kpi", "stakeholder", "roi", "financial", "analytics", "product"],
+    tips: [
+      "Use STAR/XYZ bullets with business metrics: revenue, cost savings, conversion %, CAC/LTV, or process TAT reduction.",
+      "Match your specialization keywords (Finance: valuation/DCF; Marketing: GTM/SEO/CRM; Analytics: SQL/Tableau/Power BI; PM: PRD/roadmap).",
+      "Place summer internship / live consulting projects right under Summary.",
+    ],
+    whereApply: "Consulting & Finance (Deloitte, EY, KPMG, PwC, Goldman Sachs, JPMorgan), Product/BizOps (Amazon, Flipkart, Razorpay, CRED), LinkedIn, IIM/Campus Portals.",
+  },
+  bsc: {
+    name: "B.Sc / M.Sc",
+    mustHave: ["python", "sql", "statistics", "excel", "data", "analysis", "research"],
+    tips: [
+      "Highlight analytical/quantitative coursework (Statistics, Linear Algebra, Data Analysis) and Python/SQL/R projects.",
+      "Build 2–3 portfolio dashboards or notebooks (Power BI, Tableau, Jupyter) with real datasets.",
+      "Apply to Data Analyst, QA, Associate Software, and Research roles.",
+    ],
+    whereApply: "Analytics & IT Portals (TCS, Infosys, Accenture, Deloitte, Tiger Analytics), Naukri, Internshala, LinkedIn.",
+  },
+  bcom: {
+    name: "B.Com / M.Com",
+    mustHave: ["accounting", "excel", "tally", "gst", "reconciliation", "audit", "financial", "reporting"],
+    tips: [
+      "Highlight TallyPrime, Advanced Excel (Pivot Tables, XLOOKUP, Macros), GST/TDS compliance, and financial reporting.",
+      "Mention certifications (NISM, CA/CMA/ACCA levels if any) and audit/accounts internships.",
+      "Use crisp action verbs: Reconciled, Audited, Prepared, Automated.",
+    ],
+    whereApply: "Big 4 (Deloitte, EY, KPMG, PwC), Banking/FinTech (Goldman Sachs, JPMorgan, Razorpay, Paytm), Naukri, Indeed, LinkedIn.",
+  },
+  other: {
+    name: "Other Degree / Diploma",
+    mustHave: ["communication", "excel", "project", "internship", "problem solving"],
+    tips: [
+      "Focus on skills, certifications, and hands-on portfolio projects rather than degree title.",
+      "Mirror exact keywords from the job description in your Skills and Experience sections.",
+      "Apply early (within 24–48 hours of posting) and reach out to hiring managers on LinkedIn.",
+    ],
+    whereApply: "LinkedIn, Indeed, Naukri, Internshala, Wellfound, and direct Company Career Pages.",
+  },
+};
+
+const SKILL_DICTIONARY = [
+  "python", "java", "javascript", "typescript", "react", "node", "sql", "mysql", "postgresql", "mongodb",
+  "html", "css", "git", "docker", "kubernetes", "aws", "azure", "gcp", "linux", "rest api", "graphql",
+  "dsa", "oops", "spring", "django", "flask", "fastapi", "machine learning", "deep learning", "nlp",
+  "llm", "genai", "pandas", "numpy", "power bi", "tableau", "excel", "vlookup", "pivot", "tally",
+  "gst", "accounting", "audit", "financial", "valuation", "crm", "seo", "marketing", "gtm", "product",
+  "agile", "scrum", "jira", "figma", "ui/ux", "testing", "selenium", "playwright", "c++", "c#", ".net",
+  "flutter", "android", "ios", "spark", "airflow", "snowflake", "cybersecurity", "networking", "communication",
+];
+
+window.openResumeForNotice = (noticeId) => {
+  const n = state.notices.find((x) => x.id === noticeId);
+  if (n) {
+    el("resRole").value = `${n.title} @ ${n.company}`;
+    el("resJd").value = `${n.title}\nCompany: ${n.company}\nType: ${n.job_type} (${n.work_mode})\nLocation: ${n.location}\n${n.summary || ""}`;
+  }
+  el("resumeResult").classList.add("hidden");
+  el("resumeModal").classList.remove("hidden");
+};
+
+el("resumeBtn").addEventListener("click", () => {
+  el("resumeModal").classList.remove("hidden");
+});
+
+el("analyzeResumeBtn").addEventListener("click", () => {
+  const branchKey = el("resBranch").value;
+  const branch = BRANCH_GUIDES[branchKey] || BRANCH_GUIDES.other;
+  const role = el("resRole").value.trim() || "Target Role";
+  const jd = el("resJd").value.trim().toLowerCase();
+  const resume = el("resText").value.trim().toLowerCase();
+
+  const targetSkills = new Set(branch.mustHave);
+  SKILL_DICTIONARY.forEach((sk) => {
+    if (jd.includes(sk) || role.toLowerCase().includes(sk)) {
+      targetSkills.add(sk);
+    }
+  });
+
+  const matched = [];
+  const missing = [];
+  targetSkills.forEach((sk) => {
+    if (resume.includes(sk)) matched.push(sk);
+    else missing.push(sk);
+  });
+
+  const score = targetSkills.size ? Math.round((matched.length / targetSkills.size) * 100) : 0;
+  const scoreClass = score >= 70 ? "pill-remote" : score >= 40 ? "pill-hybrid" : "pill-onsite";
+
+  const out = el("resumeResult");
+  out.innerHTML = `
+    <div class="resume-score-row">
+      <div>
+        <strong>ATS Readiness for ${escapeHtml(branch.name)} → ${escapeHtml(role)}</strong>
+        <div class="hint">${matched.length} of ${targetSkills.size} expected keywords found in your resume</div>
+      </div>
+      <span class="pill ${scoreClass}" style="font-size:0.95rem; padding:6px 14px;">${score}% Match</span>
+    </div>
+    <div class="resume-cols">
+      <div class="resume-box">
+        <h4>Keywords to Add to Your Resume</h4>
+        <div class="badges">${missing.length ? missing.slice(0, 14).map((m) => `<span class="pill pill-onsite">+ ${escapeHtml(m)}</span>`).join("") : '<span class="pill pill-remote">All key skills matched!</span>'}</div>
+      </div>
+      <div class="resume-box">
+        <h4>Matched in Your Resume</h4>
+        <div class="badges">${matched.length ? matched.map((m) => `<span class="pill pill-remote">✓ ${escapeHtml(m)}</span>`).join("") : '<span class="hint">Paste your resume text above to check matches.</span>'}</div>
+      </div>
+    </div>
+    <div class="resume-box">
+      <h4>What Changes to Make to Get Shortlisted (${escapeHtml(branch.name)})</h4>
+      <ul class="resume-tips">${branch.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+    </div>
+    <div class="resume-box">
+      <h4>How &amp; Where to Apply</h4>
+      <p class="hint" style="font-size:0.84rem; color:var(--text);">
+        <strong>Best Portals:</strong> ${escapeHtml(branch.whereApply)}
+      </p>
+      <p class="hint" style="margin-top:6px;">
+        <strong>How to Apply Smartly:</strong> 1) Update your Skills &amp; Top Project to include the missing keywords above. 2) Apply within 24–48 hours on the company's official career page. 3) Message 2–3 employees/recruiters on LinkedIn from that company with your updated 1-page PDF resume and Job ID.
+      </p>
+    </div>
+  `;
+  out.classList.remove("hidden");
 });
 
 el("sourcesBtn").addEventListener("click", async () => {
