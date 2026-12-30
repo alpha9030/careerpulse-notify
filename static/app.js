@@ -106,26 +106,29 @@ const CAREER_PROFILES = {
 const THEME_KEY = "careerpulse_theme_v1";
 
 function applyTheme(theme) {
-  const chosen = ["dark", "light", "ocean", "forest"].includes(theme) ? theme : "dark";
+  const chosen = theme === "light" ? "light" : "ocean";
   document.documentElement.setAttribute("data-theme", chosen);
-  const sel = el("themeSelect");
-  if (sel) sel.value = chosen;
+  const btn = el("themeToggleBtn");
+  if (btn) {
+    btn.textContent = chosen === "light" ? "🌙 Ocean" : "☀️ Light";
+  }
   try {
     localStorage.setItem(THEME_KEY, chosen);
   } catch (_) {}
 }
 
 function initTheme() {
-  let saved = "dark";
+  let saved = "ocean";
   try {
-    saved = localStorage.getItem(THEME_KEY) || "dark";
+    saved = localStorage.getItem(THEME_KEY) || "ocean";
   } catch (_) {}
   applyTheme(saved);
-  const sel = el("themeSelect");
-  if (sel) {
-    sel.addEventListener("change", () => {
-      applyTheme(sel.value);
-      showToast("Theme updated", `Switched to ${sel.options[sel.selectedIndex].text}`);
+  const btn = el("themeToggleBtn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "ocean";
+      const next = current === "light" ? "ocean" : "light";
+      applyTheme(next);
     });
   }
 }
