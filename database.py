@@ -72,10 +72,13 @@ def init_db() -> None:
                 """
             )
 
-            # Migrate older DBs that lack career_url column
+            # Migrate older DBs that lack career_url or experience_level column
             cols = [r["name"] for r in cur.execute("PRAGMA table_info(sources)").fetchall()]
             if "career_url" not in cols:
                 cur.execute("ALTER TABLE sources ADD COLUMN career_url TEXT NOT NULL DEFAULT ''")
+            notice_cols = [r["name"] for r in cur.execute("PRAGMA table_info(notices)").fetchall()]
+            if "experience_level" not in notice_cols:
+                cur.execute("ALTER TABLE notices ADD COLUMN experience_level TEXT NOT NULL DEFAULT 'Any'")
 
             default_settings = {
                 "poll_interval_minutes": "15",
@@ -402,9 +405,9 @@ def insert_notices(items: list[dict]) -> list[dict]:
                     """
                     INSERT OR IGNORE INTO notices (
                         fingerprint, title, company, platform, source_name,
-                        job_type, work_mode, location, url, summary,
+                        job_type, work_mode, experience_level, location, url, summary,
                         published_at, discovered_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         item["fingerprint"],
@@ -414,6 +417,7 @@ def insert_notices(items: list[dict]) -> list[dict]:
                         item["source_name"],
                         item.get("job_type", "Job"),
                         item.get("work_mode", "Any"),
+                        item.get("experience_level", "Any"),
                         item.get("location", "Not specified"),
                         item["url"],
                         item.get("summary", ""),
@@ -436,6 +440,7 @@ def query_notices(
     platform: str = "All",
     job_type: str = "All",
     work_mode: str = "All",
+    experience_level: str = "All",
     unread_only: bool = False,
     saved_only: bool = False,
     max_age_days: int = 7,
@@ -459,6 +464,9 @@ def query_notices(
             if work_mode and work_mode != "All":
                 clauses.append("n.work_mode = ?")
                 params.append(work_mode)
+            if experience_level and experience_level != "All":
+                clauses.append("n.experience_level = ?")
+                params.append(experience_level)
             if unread_only:
                 clauses.append("n.is_read = 0")
             if saved_only:

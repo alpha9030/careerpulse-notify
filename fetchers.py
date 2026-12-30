@@ -30,6 +30,14 @@ ONSITE_PATTERNS = re.compile(
     r"\b(on-site|onsite|in-office|in office|relocation)\b",
     re.IGNORECASE,
 )
+FRESHER_PATTERNS = re.compile(
+    r"\b(fresher|freshers|entry[\s-]?level|junior|jr\.?|graduate|new grad|0[\s-]*1\s*y|0[\s-]*2\s*y|2025|2026|2027|campus|trainee|intern|internship|apprentice)\b",
+    re.IGNORECASE,
+)
+SENIOR_PATTERNS = re.compile(
+    r"\b(senior|sr\.?|staff|principal|lead|director|vp|head of|manager|architect|5\+\s*y|6\+\s*y|7\+\s*y|8\+\s*y|10\+\s*y)\b",
+    re.IGNORECASE,
+)
 JOB_LINK_HINTS = re.compile(
     r"(job|career|position|opening|role|intern|engineer|developer|analyst|designer|manager|apply|req)",
     re.IGNORECASE,
@@ -55,6 +63,16 @@ def classify_notice(title: str, summary: str = "", location: str = "") -> tuple[
     else:
         work_mode = "Any"
     return job_type, work_mode
+
+
+def classify_experience(title: str, summary: str = "") -> str:
+    """Zero-token classifier for Fresher/Entry vs Experienced."""
+    blob = f"{title} {summary}"
+    if FRESHER_PATTERNS.search(blob):
+        return "Fresher"
+    if SENIOR_PATTERNS.search(blob):
+        return "Experienced"
+    return "Any"
 
 
 def strip_html(text: str, max_len: int = 240) -> str:
@@ -401,6 +419,9 @@ def run_source_fetch(source: dict, max_age_days: int = 2) -> list[dict]:
         when_str = f"when:{max_age_days}d"
         effective_source["url"] = re.sub(r"when:\d+d", when_str, effective_source["url"])
     items = fn(effective_source)
+    for item in items:
+        if "experience_level" not in item:
+            item["experience_level"] = classify_experience(item.get("title", ""), item.get("summary", ""))
     recent = [item for item in items if is_recent(item.get("published_at", ""), max_age_days)]
     recent.sort(key=lambda x: x.get("published_at", ""), reverse=True)
     return recent

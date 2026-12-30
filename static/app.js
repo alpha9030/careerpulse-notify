@@ -172,8 +172,41 @@ function workModeClass(mode) {
   return "pill-platform";
 }
 
+const TRACKER_KEY = "careerpulse_tracker_v1";
+
+function loadTracker() {
+  try {
+    return JSON.parse(localStorage.getItem(TRACKER_KEY) || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveTracker(map) {
+  try {
+    localStorage.setItem(TRACKER_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+
+window.setAppStatus = (fingerprint, status) => {
+  const map = loadTracker();
+  if (!status) delete map[fingerprint];
+  else map[fingerprint] = status;
+  saveTracker(map);
+};
+
+window.copyNoticeLink = async (url) => {
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("Link copied", "Ready to share with friends.");
+  } catch (_) {
+    showToast("Copy failed", url);
+  }
+};
+
 function renderNotices(notices) {
   const feed = el("noticesFeed");
+  const tracker = loadTracker();
   el("resultCount").textContent = `Showing ${notices.length} notice(s)`;
 
   if (!notices.length) {
@@ -189,6 +222,12 @@ function renderNotices(notices) {
     .map((n) => {
       const typeClass = n.job_type === "Internship" ? "pill-intern" : "pill-job";
       const wmClass = workModeClass(n.work_mode);
+      const appStatus = tracker[n.fingerprint] || "";
+      const expBadge =
+        n.experience_level === "Fresher"
+          ? '<span class="pill pill-remote">Fresher / Entry</span>'
+          : "";
+      const waText = encodeURIComponent(`${n.title} @ ${n.company} — ${n.url}`);
       return `
       <article class="notice-card ${n.is_read ? "" : "unread"}" data-id="${n.id}">
         <div class="notice-top">
@@ -205,6 +244,7 @@ function renderNotices(notices) {
             <span class="pill pill-platform">${escapeHtml(n.platform)}</span>
             <span class="pill ${typeClass}">${escapeHtml(n.job_type)}</span>
             <span class="pill ${wmClass}">${escapeHtml(n.work_mode)}</span>
+            ${expBadge}
           </div>
         </div>
         ${n.summary ? `<p class="notice-summary">${escapeHtml(n.summary)}</p>` : ""}
@@ -214,12 +254,21 @@ function renderNotices(notices) {
               Apply / View ↗
             </a>
             ${n.career_url ? `<a class="btn btn-sm" href="${escapeHtml(n.career_url)}" target="_blank" rel="noopener">Career Page ↗</a>` : ""}
+            <select class="tracker-select" aria-label="Application status" onchange="setAppStatus('${escapeHtml(n.fingerprint)}', this.value)">
+              <option value="" ${appStatus === "" ? "selected" : ""}>Track: None</option>
+              <option value="Applied" ${appStatus === "Applied" ? "selected" : ""}>Applied</option>
+              <option value="OA" ${appStatus === "OA" ? "selected" : ""}>OA / Test</option>
+              <option value="Interview" ${appStatus === "Interview" ? "selected" : ""}>Interview</option>
+              <option value="Offer" ${appStatus === "Offer" ? "selected" : ""}>Offer</option>
+            </select>
             <button class="btn btn-sm" onclick="markRead(${n.id}, ${!n.is_read})">
               ${n.is_read ? "Mark Unread" : "Mark Read"}
             </button>
             <button class="btn btn-sm" onclick="toggleSave(${n.id}, ${!n.is_saved})">
               ${n.is_saved ? "★ Saved" : "☆ Save"}
             </button>
+            <button class="btn btn-sm" onclick="copyNoticeLink('${escapeHtml(n.url)}')" title="Copy job link">Copy</button>
+            <a class="btn btn-sm" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener" title="Share on WhatsApp">Share</a>
           </div>
           <div class="notice-actions-right">
             <span class="hint">via ${escapeHtml(n.source_name)}</span>
@@ -363,6 +412,7 @@ async function loadNotices() {
     platform: el("platformFilter").value,
     job_type: el("jobTypeFilter").value,
     work_mode: el("workModeFilter").value,
+    experience_level: el("expFilter").value,
     max_age_days: el("maxAgeFilter").value,
     unread_only: el("unreadOnly").checked,
     saved_only: el("savedOnly").checked,
@@ -590,7 +640,7 @@ el("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadNotices, 180);
 });
-["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
+["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "expFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
   el(id).addEventListener("change", loadNotices);
 });
 

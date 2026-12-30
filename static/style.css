@@ -465,8 +465,18 @@ input:focus, select:focus {
 
 .notice-actions-left, .notice-actions-right {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.tracker-select {
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .empty-state {

@@ -175,6 +175,11 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
 @app.route("/api/stream")
 def sse_stream():
     q: queue.Queue = queue.Queue(maxsize=100)
@@ -223,6 +228,7 @@ def api_get_notices():
         platform=request.args.get("platform", "All"),
         job_type=request.args.get("job_type", "All"),
         work_mode=request.args.get("work_mode", "All"),
+        experience_level=request.args.get("experience_level", "All"),
         unread_only=request.args.get("unread_only", "false").lower() == "true",
         saved_only=request.args.get("saved_only", "false").lower() == "true",
         max_age_days=max_age_days,
