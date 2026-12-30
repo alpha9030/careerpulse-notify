@@ -212,6 +212,38 @@ def init_db() -> None:
                     "https://discord.com/careers",
                     "",
                 ),
+                (
+                    "FreshersDunia (Telegram)",
+                    "Telegram",
+                    "telegram_public",
+                    "https://t.me/s/freshersdunia",
+                    "https://t.me/freshersdunia",
+                    "",
+                ),
+                (
+                    "Walkin Jobs (Telegram)",
+                    "Telegram",
+                    "telegram_public",
+                    "https://t.me/s/walkinjobss",
+                    "https://t.me/walkinjobss",
+                    "",
+                ),
+                (
+                    "Job4Freshers (Telegram)",
+                    "Telegram",
+                    "telegram_public",
+                    "https://t.me/s/job4fresherss",
+                    "https://t.me/job4fresherss",
+                    "",
+                ),
+                (
+                    "FresherOffCampus (Telegram)",
+                    "Telegram",
+                    "telegram_public",
+                    "https://t.me/s/fresheroffcampus",
+                    "https://t.me/fresheroffcampus",
+                    "",
+                ),
             ]
             for name, platform, source_type, url, career_url, keywords in default_sources:
                 cur.execute(

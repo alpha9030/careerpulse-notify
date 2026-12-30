@@ -1,6 +1,7 @@
 import json
 import os
 import queue
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -10,7 +11,7 @@ import requests
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 import database as db
-from fetchers import classify_notice, make_fingerprint, run_source_fetch
+from fetchers import classify_experience, classify_notice, make_fingerprint, run_source_fetch
 
 app = Flask(__name__)
 
@@ -410,6 +411,43 @@ def api_inbound_webhook():
         broadcast_event("new_notices", {"notices": inserted, "count": len(inserted)})
         broadcast_event("stats", db.get_stats())
     return jsonify({"inserted": len(inserted), "notices": inserted}), 201
+
+
+@app.route("/api/webhook/telegram", methods=["POST"])
+def api_telegram_webhook():
+    """Receives Telegram Bot webhook updates for private/group chats."""
+    update = request.get_json(silent=True) or {}
+    msg = update.get("message") or update.get("channel_post") or {}
+    text = (msg.get("text") or msg.get("caption") or "").strip()
+    if not text or len(text) < 8:
+        return jsonify({"ok": True, "inserted": 0})
+
+    chat = msg.get("chat") or {}
+    chat_title = (chat.get("title") or chat.get("username") or "Telegram Group").strip()
+    urls = re.findall(r"https?://\S+", text)
+    target_url = urls[0] if urls else f"https://t.me/{chat.get('username', '')}".rstrip("/")
+    title = text.splitlines()[0][:110].strip()
+    job_type, work_mode = classify_notice(title, text)
+
+    item = {
+        "fingerprint": make_fingerprint("Telegram", title, target_url),
+        "title": title,
+        "company": chat_title,
+        "platform": "Telegram",
+        "source_name": chat_title,
+        "job_type": job_type,
+        "work_mode": work_mode,
+        "experience_level": classify_experience(title, text),
+        "location": "Telegram Group",
+        "url": target_url,
+        "summary": text[:240],
+        "published_at": db.utc_now_iso(),
+    }
+    inserted = db.insert_notices([item])
+    if inserted:
+        broadcast_event("new_notices", {"notices": inserted, "count": len(inserted)})
+        broadcast_event("stats", db.get_stats())
+    return jsonify({"ok": True, "inserted": len(inserted)})
 
 
 _runtime_started = False

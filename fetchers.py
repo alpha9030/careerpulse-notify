@@ -399,6 +399,78 @@ def fetch_career_page(source: dict) -> list[dict]:
     return results
 
 
+def _normalize_telegram_url(raw_url: str) -> tuple[str, str]:
+    """Return (web_preview_url, channel_handle) for a Telegram channel/group link."""
+    cleaned = raw_url.strip().rstrip("/")
+    if cleaned.startswith("@"):
+        handle = cleaned[1:]
+        return f"https://t.me/s/{handle}", handle
+    m = re.search(r"t\.me/(?:s/)?([A-Za-z0-9_]{3,})$", cleaned)
+    if m:
+        handle = m.group(1)
+        return f"https://t.me/s/{handle}", handle
+    return cleaned, "Telegram"
+
+
+def fetch_telegram_public(source: dict) -> list[dict]:
+    """Scrape public Telegram channel/group preview (https://t.me/s/<handle>)."""
+    preview_url, handle = _normalize_telegram_url(source["url"])
+    resp = requests.get(preview_url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
+    resp.raise_for_status()
+    doc = lxml_html.fromstring(resp.content)
+    results = []
+
+    messages = doc.xpath("//div[contains(@class, 'tgme_widget_message') and @data-post]")
+    for msg in reversed(messages[-30:]):
+        data_post = (msg.get("data-post") or "").strip()
+        post_url = f"https://t.me/{data_post}" if data_post else preview_url
+
+        text_nodes = msg.xpath(".//div[contains(@class, 'tgme_widget_message_text')]")
+        raw_text = " ".join((text_nodes[0].text_content() or "").split()) if text_nodes else ""
+        if not raw_text or len(raw_text) < 10:
+            continue
+
+        # Prefer a real external apply/job link inside the message if present
+        # Skip Telegram auto-linked degree abbreviations like http://B.Tech/ or http://M.Tech/
+        ext_links = [
+            (a.get("href") or "").strip()
+            for a in msg.xpath(".//div[contains(@class, 'tgme_widget_message_text')]//a[@href]")
+            if (a.get("href") or "").startswith("http")
+            and "t.me/" not in (a.get("href") or "")
+            and not re.match(r"^https?://[bm]\.tech/?$", (a.get("href") or ""), re.IGNORECASE)
+        ]
+        target_url = ext_links[0] if ext_links else post_url
+
+        time_nodes = msg.xpath(".//time[@datetime]")
+        pub_raw = time_nodes[0].get("datetime") if time_nodes else None
+
+        first_line = raw_text.split(" - ")[0][:110].strip()
+        title = first_line if len(first_line) >= 8 else raw_text[:110].strip()
+        summary = strip_html(raw_text, max_len=240)
+
+        if not _matches_keywords(f"{title} {summary}", source.get("keywords", "")):
+            continue
+
+        job_type, work_mode = classify_notice(title, summary)
+        results.append(
+            {
+                "fingerprint": make_fingerprint("Telegram", title, target_url),
+                "title": title,
+                "company": f"@{handle}",
+                "platform": source.get("platform") or "Telegram",
+                "source_name": source["name"],
+                "job_type": job_type,
+                "work_mode": work_mode,
+                "experience_level": classify_experience(title, summary),
+                "location": "Telegram Update",
+                "url": target_url,
+                "summary": summary,
+                "published_at": parse_date_iso(pub_raw),
+            }
+        )
+    return results
+
+
 FETCHER_MAP = {
     "remotive_api": fetch_remotive,
     "arbeitnow_api": fetch_arbeitnow,
@@ -407,6 +479,7 @@ FETCHER_MAP = {
     "greenhouse": fetch_greenhouse,
     "lever": fetch_lever,
     "career_page": fetch_career_page,
+    "telegram_public": fetch_telegram_public,
 }
 
 
