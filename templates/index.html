@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareerPulse — Live Job &amp; Internship Notifier</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">CP</div>
+      <div>
+        <h1>CareerPulse</h1>
+        <p class="subtitle">Live Job &amp; Internship Radar • LinkedIn, Indeed, Naukri, Glassdoor, Superset &amp; Company Careers</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="liveBadge" class="live-badge connecting">
+        <span class="dot"></span>
+        <span id="liveText">Connecting...</span>
+      </span>
+      <button id="scanBtn" class="btn btn-primary" title="Scan all enabled sources now">Scan Now</button>
+      <button id="careersBtn" class="btn btn-secondary" title="Direct links to company career pages">Company Careers</button>
+      <button id="notifyPermBtn" class="btn btn-secondary" title="Enable browser desktop alerts">Desktop Alerts</button>
+      <button id="soundBtn" class="btn btn-secondary" title="Toggle alert chime">Sound: On</button>
+      <button id="sourcesBtn" class="btn btn-secondary">Sources</button>
+      <button id="settingsBtn" class="btn btn-secondary">Settings</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid">
+      <div class="stat-card accent-blue">
+        <span class="stat-label">Unread Notices</span>
+        <strong id="statUnread" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-green">
+        <span class="stat-label">Today's Updates</span>
+        <strong id="stat-value-today" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-purple">
+        <span class="stat-label">Internships</span>
+        <strong id="statInternships" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-teal">
+        <span class="stat-label">Remote &amp; Hybrid</span>
+        <strong id="statRemoteHybrid" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-amber">
+        <span class="stat-label">Saved</span>
+        <strong id="statSaved" class="stat-value">0</strong>
+      </div>
+    </section>
+
+    <section class="filters-bar">
+      <select id="careerChoiceSelect" aria-label="Career Choice">
+        <option value="all">Career Choice: All Roles</option>
+        <optgroup label="Software &amp; Web">
+          <option value="frontend">Frontend Developer</option>
+          <option value="backend">Backend Developer</option>
+          <option value="fullstack">Full Stack Developer</option>
+          <option value="software-engineer">Software Engineer (SDE)</option>
+          <option value="mobile">Mobile App Developer</option>
+        </optgroup>
+        <optgroup label="Data, AI &amp; Cloud">
+          <option value="datascience">Data Scientist / ML Engineer</option>
+          <option value="ai-engineer">AI / LLM Engineer</option>
+          <option value="data-analyst">Data Analyst</option>
+          <option value="data-engineer">Data Engineer</option>
+          <option value="devops">DevOps / Cloud Engineer</option>
+          <option value="cybersecurity">Cybersecurity Engineer</option>
+        </optgroup>
+        <optgroup label="Product, Design &amp; QA">
+          <option value="uiux">UI/UX Designer</option>
+          <option value="qa">QA / Automation Tester</option>
+          <option value="pm">Product Manager</option>
+          <option value="ba">Business Analyst</option>
+        </optgroup>
+      </select>
+      <input id="searchInput" type="search" placeholder="Search role, company, skill, location..." />
+      <select id="platformFilter" aria-label="Filter by platform">
+        <option value="All">All Platforms</option>
+        <option value="LinkedIn">LinkedIn</option>
+        <option value="Indeed">Indeed</option>
+        <option value="Naukri">Naukri</option>
+        <option value="Glassdoor">Glassdoor</option>
+        <option value="Superset">Superset</option>
+        <option value="Company Career">Company Career</option>
+        <option value="Public Feeds">Public Feeds</option>
+        <option value="External Alert">External Alert</option>
+      </select>
+      <select id="jobTypeFilter" aria-label="Filter by type">
+        <option value="All">All Types</option>
+        <option value="Internship">Internship</option>
+        <option value="Job">Job</option>
+      </select>
+      <select id="workModeFilter" aria-label="Filter by work mode">
+        <option value="All">Any Work Mode</option>
+        <option value="Remote">Remote</option>
+        <option value="Hybrid">Hybrid</option>
+        <option value="On-site">On-site</option>
+        <option value="Any">Unspecified</option>
+      </select>
+      <select id="maxAgeFilter" aria-label="Filter by freshness">
+        <option value="1">Last 24 Hours</option>
+        <option value="2" selected>Last 48 Hours (Live)</option>
+        <option value="7">Last 7 Days</option>
+      </select>
+      <label class="toggle-chip">
+        <input id="unreadOnly" type="checkbox" />
+        <span>Unread</span>
+      </label>
+      <label class="toggle-chip">
+        <input id="savedOnly" type="checkbox" />
+        <span>Saved</span>
+      </label>
+      <button id="markAllReadBtn" class="btn btn-ghost">Mark All Read</button>
+    </section>
+
+    <section id="careerLinksPanel" class="career-links-panel"></section>
+
+    <section id="quickCareersBar" class="quick-careers-bar"></section>
+
+    <div class="meta-bar">
+      <span id="resultCount">Loading notices...</span>
+      <span id="lastScanText">Last scan: pending</span>
+    </div>
+
+    <section id="noticesFeed" class="notices-feed"></section>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Sources Modal -->
+  <div id="sourcesModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>Watchlists &amp; Sources</h2>
+        <button class="close-btn" data-close="sourcesModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="addSourceForm" class="source-form">
+          <h3>Add Platform / Company Career Page</h3>
+          <div class="form-grid">
+            <input id="srcName" type="text" placeholder="Name (e.g. Figma Careers, Unstop Alerts)" required />
+            <select id="srcPlatform">
+              <option value="Company Career">Company Career</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Indeed">Indeed</option>
+              <option value="Naukri">Naukri</option>
+              <option value="Glassdoor">Glassdoor</option>
+              <option value="Superset">Superset</option>
+              <option value="Public Feeds">Public Feeds</option>
+            </select>
+            <select id="srcType">
+              <option value="career_page">Company Career Page (HTML)</option>
+              <option value="greenhouse">Greenhouse Board API</option>
+              <option value="lever">Lever Board API</option>
+              <option value="rss">RSS / Atom Feed</option>
+              <option value="google_news_rss">Google News RSS Query</option>
+            </select>
+            <input id="srcUrl" type="url" placeholder="Feed/API URL (e.g. https://boards-api.greenhouse.io/v1/boards/figma/jobs)" required />
+            <input id="srcCareerUrl" type="url" placeholder="Official Career Page URL (optional, e.g. https://www.figma.com/careers/)" />
+            <input id="srcKeywords" type="text" placeholder="Optional keywords (comma-separated, e.g. intern, python)" />
+            <button type="submit" class="btn btn-primary">Add Source</button>
+          </div>
+          <p class="hint">
+            Tip: Greenhouse API format is <code>https://boards-api.greenhouse.io/v1/boards/&lt;company&gt;/jobs</code>.
+            Lever format is <code>https://api.lever.co/v0/postings/&lt;company&gt;?mode=json</code>.
+            Or paste any company's direct careers URL!
+          </p>
+        </form>
+        <div id="sourcesList" class="sources-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Company Careers Modal -->
+  <div id="careersModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>Company Career Pages</h2>
+        <button class="close-btn" data-close="careersModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">
+          Direct links to official company career portals. Companies with a green <strong>Live Feed Active</strong> badge are also automatically scanned into your live feed.
+        </p>
+        <div id="companyCareersGrid" class="careers-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Notifier Settings (Zero-Token Mode)</h2>
+        <button class="close-btn" data-close="settingsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="settingsForm" class="settings-form">
+          <div class="form-row-2">
+            <label>
+              <span>Auto-Scan Interval (minutes)</span>
+              <input id="setPollInterval" type="number" min="1" max="1440" value="15" />
+            </label>
+            <label>
+              <span>Live Feed Max Age (days)</span>
+              <input id="setMaxAgeDays" type="number" min="1" max="90" value="2" />
+            </label>
+          </div>
+          <label>
+            <span>Global Keywords Filter (optional, comma-separated)</span>
+            <input id="setKeywords" type="text" placeholder="e.g. software, intern, frontend, remote" />
+          </label>
+          <div class="form-row-2">
+            <label>
+              <span>Global Work Mode</span>
+              <select id="setWorkMode">
+                <option value="All">All</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site</option>
+              </select>
+            </label>
+            <label>
+              <span>Global Job Type</span>
+              <select id="setJobType">
+                <option value="All">All</option>
+                <option value="Internship">Internship</option>
+                <option value="Job">Job</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            <span>Discord / Slack Webhook URL (optional)</span>
+            <input id="setWebhook" type="url" placeholder="https://discord.com/api/webhooks/..." />
+          </label>
+          <div class="webhook-info">
+            <strong>Inbound Push Endpoint:</strong>
+            <code>POST http://localhost:5050/api/webhook/notice</code>
+            <p class="hint">Forward LinkedIn/Naukri/Indeed/Glassdoor/Superset email alerts via Apps Script or IFTTT to push instant notices here.</p>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
