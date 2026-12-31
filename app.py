@@ -11,7 +11,13 @@ import requests
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 import database as db
-from fetchers import classify_experience, classify_notice, make_fingerprint, run_source_fetch
+from fetchers import (
+    classify_experience,
+    classify_notice,
+    evaluate_notice_for_profile,
+    make_fingerprint,
+    run_source_fetch,
+)
 
 app = Flask(__name__)
 
@@ -215,6 +221,15 @@ def sse_stream():
     )
 
 
+@app.route("/api/profile", methods=["GET", "POST"])
+def api_profile():
+    if request.method == "GET":
+        return jsonify({"profile": db.get_profile()})
+    body = request.get_json(silent=True) or {}
+    saved = db.save_profile(body)
+    return jsonify({"profile": saved})
+
+
 @app.route("/api/notices", methods=["GET"])
 def api_get_notices():
     settings = db.get_settings()
@@ -224,6 +239,12 @@ def api_get_notices():
     except ValueError:
         max_age_days = 2
 
+    limit = min(int(request.args.get("limit", 150)), 500)
+    profile = db.get_profile()
+    use_profile_filter = request.args.get("profile_filter", "false").lower() == "true"
+    eligibility_filter = request.args.get("eligibility", "All")
+
+    fetch_limit = max(limit, 250) if (use_profile_filter or eligibility_filter != "All") else limit
     notices = db.query_notices(
         search=request.args.get("search", "").strip(),
         platform=request.args.get("platform", "All"),
@@ -233,9 +254,53 @@ def api_get_notices():
         unread_only=request.args.get("unread_only", "false").lower() == "true",
         saved_only=request.args.get("saved_only", "false").lower() == "true",
         max_age_days=max_age_days,
-        limit=min(int(request.args.get("limit", 150)), 500),
+        limit=fetch_limit,
     )
-    return jsonify({"notices": notices, "stats": db.get_stats(), "scan_state": _scan_state})
+
+    has_profile_data = any(
+        (profile.get(k) or "").strip()
+        for k in ("degree", "graduation_year", "marks_value", "skills", "preferred_roles", "preferred_locations")
+    ) or (profile.get("preferred_work_mode", "All") != "All")
+
+    enriched = []
+    pref_locs = [l.strip().lower() for l in (profile.get("preferred_locations") or "").split(",") if l.strip()]
+    pref_roles = [r.strip().lower() for r in (profile.get("preferred_roles") or "").split(",") if r.strip()]
+    pref_wm = profile.get("preferred_work_mode", "All")
+
+    for n in notices:
+        ev = evaluate_notice_for_profile(n, profile)
+        n.update(ev)
+
+        if eligibility_filter != "All" and n["eligibility"] != eligibility_filter:
+            continue
+
+        if use_profile_filter and has_profile_data:
+            if n["eligibility"] == "Not Eligible":
+                continue
+            if pref_wm != "All" and n.get("work_mode") not in (pref_wm, "Any"):
+                continue
+            if pref_locs and n.get("work_mode") != "Remote":
+                loc_blob = f"{n.get('location', '')} {n.get('title', '')}".lower()
+                if not (
+                    "remote" in loc_blob
+                    or n.get("location", "").lower() in ("see notice", "career page", "not specified", "telegram update", "telegram group")
+                    or any(pl in loc_blob for pl in pref_locs)
+                ):
+                    continue
+            if pref_roles:
+                role_blob = f"{n.get('title', '')} {n.get('summary', '')}".lower()
+                if not (any(pr in role_blob for pr in pref_roles) or n["matched_skills"]):
+                    continue
+
+        enriched.append(n)
+
+    if use_profile_filter and has_profile_data:
+        elig_rank = {"Eligible": 0, "Needs Verification": 1, "Not Eligible": 2}
+        enriched.sort(
+            key=lambda x: (elig_rank.get(x["eligibility"], 1), -x["match_percent"], x.get("published_at", "")),
+        )
+
+    return jsonify({"notices": enriched[:limit], "stats": db.get_stats(), "scan_state": _scan_state, "profile": profile})
 
 
 @app.route("/api/notices/<int:notice_id>", methods=["PATCH"])

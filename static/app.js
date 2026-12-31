@@ -2,7 +2,10 @@ const state = {
   soundEnabled: true,
   notices: [],
   sources: [],
+  profile: null,
 };
+
+const PROFILE_KEY = "careerpulse_profile_v1";
 
 const CAREER_PROFILES = {
   all: {
@@ -335,6 +338,25 @@ function renderNotices(notices) {
         n.experience_level === "Fresher"
           ? '<span class="pill pill-remote">Fresher / Entry</span>'
           : "";
+      const elig = n.eligibility || "Needs Verification";
+      const eligClass =
+        elig === "Eligible"
+          ? "pill-remote"
+          : elig === "Not Eligible"
+          ? "pill-onsite"
+          : "pill-hybrid";
+      const matchPct = n.match_percent ?? 0;
+      const matchClass =
+        matchPct >= 70 ? "pill-remote" : matchPct >= 40 ? "pill-hybrid" : "pill-platform";
+      const reasonsHtml = (n.eligibility_reasons || [])
+        .map((r) => `<li>${escapeHtml(r)}</li>`)
+        .join("");
+      const matchedSkillsTxt = (n.matched_skills || []).length
+        ? `Matched: ${n.matched_skills.join(", ")}`
+        : "";
+      const missingSkillsTxt = (n.missing_skills || []).length
+        ? `Missing: ${n.missing_skills.slice(0, 6).join(", ")}`
+        : "";
       const waText = encodeURIComponent(`${n.title} @ ${n.company} — ${n.url}`);
       return `
       <article class="notice-card ${n.is_read ? "" : "unread"}" data-id="${n.id}">
@@ -349,6 +371,8 @@ function renderNotices(notices) {
           </div>
           <div class="badges">
             ${n.is_read ? "" : '<span class="pill pill-new">NEW</span>'}
+            <span class="pill ${matchClass}" title="Skill & preference match">${matchPct}% Match</span>
+            <span class="pill ${eligClass}" title="Eligibility status">${escapeHtml(elig)}</span>
             <span class="pill pill-platform">${escapeHtml(n.platform)}</span>
             <span class="pill ${typeClass}">${escapeHtml(n.job_type)}</span>
             <span class="pill ${wmClass}">${escapeHtml(n.work_mode)}</span>
@@ -356,6 +380,12 @@ function renderNotices(notices) {
           </div>
         </div>
         ${n.summary ? `<p class="notice-summary">${escapeHtml(n.summary)}</p>` : ""}
+        <details class="elig-details">
+          <summary>Eligibility &amp; Match Breakdown (${escapeHtml(elig)} • ${matchPct}% Match)</summary>
+          <ul class="elig-reasons">${reasonsHtml}</ul>
+          ${matchedSkillsTxt ? `<div class="hint" style="margin-top:4px; color:var(--watched-text);">${escapeHtml(matchedSkillsTxt)}</div>` : ""}
+          ${missingSkillsTxt ? `<div class="hint" style="margin-top:2px;">${escapeHtml(missingSkillsTxt)}</div>` : ""}
+        </details>
         <div class="notice-actions">
           <div class="notice-actions-left">
             <a class="btn btn-primary btn-sm" href="${escapeHtml(n.url)}" target="_blank" rel="noopener" onclick="markRead(${n.id}, true)">
@@ -530,6 +560,8 @@ async function loadNotices() {
     job_type: el("jobTypeFilter").value,
     work_mode: el("workModeFilter").value,
     experience_level: el("expFilter").value,
+    eligibility: el("eligibilityFilter").value,
+    profile_filter: el("profileAutoFilter").checked,
     max_age_days: el("maxAgeFilter").value,
     unread_only: el("unreadOnly").checked,
     saved_only: el("savedOnly").checked,
@@ -684,6 +716,91 @@ window.watchCompanyFeed = async (company, feedUrl, sourceType, careerUrl) => {
   }
 };
 
+function applyProfileToUI(p) {
+  if (!p) return;
+  state.profile = p;
+  el("profDegree").value = p.degree || "";
+  el("profGradYear").value = p.graduation_year || "";
+  el("profMarksValue").value = p.marks_value || "";
+  el("profMarksType").value = p.marks_type || "CGPA";
+  el("profExpYears").value = p.experience_years ?? "0";
+  el("profSkills").value = p.skills || "";
+  el("profRoles").value = p.preferred_roles || "";
+  el("profLocations").value = p.preferred_locations || "";
+  el("profWorkMode").value = p.preferred_work_mode || "All";
+  el("profAutoFilter").checked = Boolean(p.auto_filter);
+
+  const hasData = Boolean(
+    p.degree || p.graduation_year || p.marks_value || p.skills || p.preferred_roles || p.preferred_locations
+  );
+  el("profileAutoFilter").checked = hasData && Boolean(p.auto_filter);
+
+  // Sync Resume Screener fields to reuse existing component
+  if (p.degree && el("resBranch")) el("resBranch").value = p.degree;
+  if (p.skills && el("resText") && !el("resText").value.trim()) {
+    el("resText").value = `Degree: ${p.degree || ""}\nGraduation Year: ${p.graduation_year || ""}\nMarks: ${p.marks_value || ""} ${p.marks_type || ""}\nSkills: ${p.skills}`;
+  }
+}
+
+async function loadProfile() {
+  let localProf = null;
+  try {
+    localProf = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+  } catch (_) {}
+
+  const res = await fetch("/api/profile");
+  const data = await res.json();
+  let serverProf = data.profile || {};
+
+  const serverEmpty = !(
+    serverProf.degree || serverProf.graduation_year || serverProf.marks_value || serverProf.skills || serverProf.preferred_roles
+  );
+  if (serverEmpty && localProf) {
+    const syncRes = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(localProf),
+    });
+    const synced = await syncRes.json();
+    serverProf = synced.profile || localProf;
+  }
+  applyProfileToUI(serverProf);
+}
+
+el("profileBtn").addEventListener("click", async () => {
+  await loadProfile();
+  el("profileModal").classList.remove("hidden");
+});
+
+el("profileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    degree: el("profDegree").value,
+    graduation_year: el("profGradYear").value.trim(),
+    marks_value: el("profMarksValue").value.trim(),
+    marks_type: el("profMarksType").value,
+    experience_years: el("profExpYears").value.trim() || "0",
+    skills: el("profSkills").value.trim(),
+    preferred_roles: el("profRoles").value.trim(),
+    preferred_locations: el("profLocations").value.trim(),
+    preferred_work_mode: el("profWorkMode").value,
+    auto_filter: el("profAutoFilter").checked,
+  };
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(payload));
+  } catch (_) {}
+  const res = await fetch("/api/profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  applyProfileToUI(data.profile || payload);
+  el("profileModal").classList.add("hidden");
+  showToast("Profile saved", "Jobs updated with eligibility & skill match.");
+  await loadNotices();
+});
+
 async function loadSettings() {
   const res = await fetch("/api/settings");
   const { settings } = await res.json();
@@ -757,7 +874,7 @@ el("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadNotices, 180);
 });
-["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "expFilter", "appStatusFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
+["careerChoiceSelect", "platformFilter", "jobTypeFilter", "workModeFilter", "expFilter", "appStatusFilter", "eligibilityFilter", "profileAutoFilter", "maxAgeFilter", "unreadOnly", "savedOnly"].forEach((id) => {
   el(id).addEventListener("change", loadNotices);
 });
 
@@ -1044,6 +1161,8 @@ el("resetFiltersBtn").addEventListener("click", () => {
   el("workModeFilter").value = "All";
   el("expFilter").value = "All";
   el("appStatusFilter").value = "All";
+  el("eligibilityFilter").value = "All";
+  el("profileAutoFilter").checked = false;
   el("maxAgeFilter").value = "2";
   el("unreadOnly").checked = false;
   el("savedOnly").checked = false;
@@ -1083,4 +1202,4 @@ initTheme();
 connectSSE();
 loadSettings();
 loadQuickCareers();
-loadNotices();
+loadProfile().then(() => loadNotices());

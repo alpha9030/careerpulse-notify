@@ -71,6 +71,25 @@ def init_db() -> None:
                 )
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS user_profile (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    degree TEXT NOT NULL DEFAULT '',
+                    graduation_year TEXT NOT NULL DEFAULT '',
+                    marks_value TEXT NOT NULL DEFAULT '',
+                    marks_type TEXT NOT NULL DEFAULT 'CGPA',
+                    skills TEXT NOT NULL DEFAULT '',
+                    experience_years TEXT NOT NULL DEFAULT '0',
+                    preferred_roles TEXT NOT NULL DEFAULT '',
+                    preferred_locations TEXT NOT NULL DEFAULT '',
+                    preferred_work_mode TEXT NOT NULL DEFAULT 'All',
+                    auto_filter INTEGER NOT NULL DEFAULT 1,
+                    updated_at TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            cur.execute("INSERT OR IGNORE INTO user_profile (id, updated_at) VALUES (1, ?)", (utc_now_iso(),))
 
             # Migrate older DBs that lack career_url or experience_level column
             cols = [r["name"] for r in cur.execute("PRAGMA table_info(sources)").fetchall()]
@@ -299,6 +318,71 @@ def init_db() -> None:
     except ValueError:
         max_age = 7
     purge_old_notices(max_age)
+
+
+def get_profile() -> dict:
+    with _db_lock:
+        conn = get_connection()
+        try:
+            row = conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone()
+            if not row:
+                return {
+                    "degree": "",
+                    "graduation_year": "",
+                    "marks_value": "",
+                    "marks_type": "CGPA",
+                    "skills": "",
+                    "experience_years": "0",
+                    "preferred_roles": "",
+                    "preferred_locations": "",
+                    "preferred_work_mode": "All",
+                    "auto_filter": True,
+                    "updated_at": "",
+                }
+            d = dict(row)
+            d["auto_filter"] = bool(d.get("auto_filter", 1))
+            return d
+        finally:
+            conn.close()
+
+
+def save_profile(data: dict) -> dict:
+    allowed = {
+        "degree",
+        "graduation_year",
+        "marks_value",
+        "marks_type",
+        "skills",
+        "experience_years",
+        "preferred_roles",
+        "preferred_locations",
+        "preferred_work_mode",
+        "auto_filter",
+    }
+    updates = {k: v for k, v in data.items() if k in allowed}
+    with _db_lock:
+        conn = get_connection()
+        try:
+            conn.execute("INSERT OR IGNORE INTO user_profile (id, updated_at) VALUES (1, ?)", (utc_now_iso(),))
+            if updates:
+                sets = []
+                vals = []
+                for k, v in updates.items():
+                    sets.append(f"{k} = ?")
+                    if k == "auto_filter":
+                        vals.append(1 if v in (True, 1, "1", "true", "True") else 0)
+                    else:
+                        vals.append(str(v).strip())
+                sets.append("updated_at = ?")
+                vals.append(utc_now_iso())
+                conn.execute(f"UPDATE user_profile SET {', '.join(sets)} WHERE id = 1", vals)
+                conn.commit()
+            row = conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone()
+            d = dict(row)
+            d["auto_filter"] = bool(d.get("auto_filter", 1))
+            return d
+        finally:
+            conn.close()
 
 
 def get_settings() -> dict:

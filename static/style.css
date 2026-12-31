@@ -537,7 +537,30 @@ input:focus, select:focus {
 .notice-summary {
   font-size: 0.86rem;
   color: var(--text-soft);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+}
+
+.elig-details {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+}
+
+.elig-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.elig-reasons {
+  margin-top: 6px;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
 }
 
 .notice-actions {

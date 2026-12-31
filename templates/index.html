@@ -22,6 +22,7 @@
       </span>
       <button id="themeToggleBtn" class="btn btn-secondary" type="button" title="Switch between Ocean and Light theme" aria-label="Toggle theme">☀️ Light</button>
       <button id="scanBtn" class="btn btn-primary" title="Scan all enabled sources now">Scan Now</button>
+      <button id="profileBtn" class="btn btn-secondary" title="Edit your degree, CGPA, skills & preferences">My Profile</button>
       <button id="applicationsBtn" class="btn btn-secondary" title="View all companies you applied to">My Applications (<span id="appsBadge">0</span>)</button>
       <button id="resumeBtn" class="btn btn-secondary" title="Resume screening & how to apply guide">Resume &amp; Apply Guide</button>
       <button id="careersBtn" class="btn btn-secondary" title="Direct links to company career pages">Company Careers</button>
@@ -118,6 +119,16 @@
         <option value="Interview">Interview</option>
         <option value="Offer">Offer</option>
       </select>
+      <select id="eligibilityFilter" aria-label="Filter by eligibility">
+        <option value="All">All Eligibility</option>
+        <option value="Eligible">Eligible Only</option>
+        <option value="Needs Verification">Needs Verification</option>
+        <option value="Not Eligible">Not Eligible</option>
+      </select>
+      <label class="toggle-chip" title="Automatically filter & rank jobs using your saved profile">
+        <input id="profileAutoFilter" type="checkbox" />
+        <span>Auto-Match Profile</span>
+      </label>
       <select id="maxAgeFilter" aria-label="Filter by freshness">
         <option value="1">Last 24 Hours</option>
         <option value="2" selected>Last 48 Hours (Live)</option>
@@ -208,6 +219,90 @@
           Direct links to official company career portals. Companies with a green <strong>Live Feed Active</strong> badge are also automatically scanned into your live feed.
         </p>
         <div id="companyCareersGrid" class="careers-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Profile Modal -->
+  <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>My Student / Candidate Profile</h2>
+        <button class="close-btn" data-close="profileModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">
+          Your profile powers automatic job filtering, eligibility checks (Eligible / Not Eligible / Needs Verification), and skill match percentages. Missing job criteria are never assumed.
+        </p>
+        <form id="profileForm" class="settings-form">
+          <div class="form-row-2">
+            <label>
+              <span>Degree / Branch</span>
+              <select id="profDegree">
+                <option value="">Select Degree...</option>
+                <option value="btech">B.Tech / B.E</option>
+                <option value="mtech">M.Tech / M.E</option>
+                <option value="bca">BCA</option>
+                <option value="mca">MCA</option>
+                <option value="bba">BBA</option>
+                <option value="mba">MBA / PGDM</option>
+                <option value="bsc">B.Sc / M.Sc</option>
+                <option value="bcom">B.Com / M.Com</option>
+                <option value="other">Other / Diploma</option>
+              </select>
+            </label>
+            <label>
+              <span>Graduation Year (Batch)</span>
+              <input id="profGradYear" type="number" min="2015" max="2032" placeholder="e.g. 2026" />
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label>
+              <span>CGPA or Percentage</span>
+              <div style="display:flex; gap:8px;">
+                <input id="profMarksValue" type="number" step="0.01" min="0" max="100" placeholder="e.g. 8.2 or 78" style="flex:1;" />
+                <select id="profMarksType">
+                  <option value="CGPA">CGPA (/10)</option>
+                  <option value="Percentage">%</option>
+                </select>
+              </div>
+            </label>
+            <label>
+              <span>Experience (Years)</span>
+              <input id="profExpYears" type="number" step="0.5" min="0" max="30" value="0" placeholder="0 for Fresher" />
+            </label>
+          </div>
+          <label>
+            <span>Skills (comma-separated)</span>
+            <input id="profSkills" type="text" placeholder="e.g. Python, SQL, React, Java, Git, Excel" />
+          </label>
+          <div class="form-row-2">
+            <label>
+              <span>Preferred Roles (comma-separated)</span>
+              <input id="profRoles" type="text" placeholder="e.g. Software Engineer, Backend Developer, Data Analyst" />
+            </label>
+            <label>
+              <span>Preferred Locations (comma-separated)</span>
+              <input id="profLocations" type="text" placeholder="e.g. Bangalore, Hyderabad, Pune, Remote" />
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label>
+              <span>Preferred Work Mode</span>
+              <select id="profWorkMode">
+                <option value="All">Any Work Mode</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site</option>
+              </select>
+            </label>
+            <label style="display:flex; align-items:center; gap:8px; padding-top:20px; cursor:pointer;">
+              <input id="profAutoFilter" type="checkbox" checked />
+              <span>Auto-filter feed by my profile</span>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Profile &amp; Match Jobs</button>
+        </form>
       </div>
     </div>
   </div>

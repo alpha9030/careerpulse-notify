@@ -498,3 +498,255 @@ def run_source_fetch(source: dict, max_age_days: int = 2) -> list[dict]:
     recent = [item for item in items if is_recent(item.get("published_at", ""), max_age_days)]
     recent.sort(key=lambda x: x.get("published_at", ""), reverse=True)
     return recent
+
+
+DEGREE_ALIASES = {
+    "btech": [r"\bb\.?\s*tech\b", r"\bb\.?\s*e\.?\b", r"\bengineering graduate\b"],
+    "mtech": [r"\bm\.?\s*tech\b", r"\bm\.?\s*e\.?\b"],
+    "bca": [r"\bbca\b"],
+    "mca": [r"\bmca\b"],
+    "bba": [r"\bbba\b"],
+    "mba": [r"\bmba\b", r"\bpgdm\b"],
+    "bsc": [r"\bb\.?\s*sc\b"],
+    "msc": [r"\bm\.?\s*sc\b"],
+    "bcom": [r"\bb\.?\s*com\b"],
+    "mcom": [r"\bm\.?\s*com\b"],
+}
+
+DEGREE_LABELS = {
+    "btech": "B.Tech/B.E",
+    "mtech": "M.Tech/M.E",
+    "bca": "BCA",
+    "mca": "MCA",
+    "bba": "BBA",
+    "mba": "MBA/PGDM",
+    "bsc": "B.Sc",
+    "msc": "M.Sc",
+    "bcom": "B.Com",
+    "mcom": "M.Com",
+}
+
+SKILL_KEYWORDS = [
+    "python", "java", "javascript", "typescript", "react", "angular", "vue", "node", "sql",
+    "mysql", "postgresql", "mongodb", "html", "css", "git", "docker", "kubernetes", "aws",
+    "azure", "gcp", "linux", "rest api", "graphql", "dsa", "oops", "spring", "django",
+    "flask", "fastapi", "machine learning", "deep learning", "nlp", "llm", "genai",
+    "pandas", "numpy", "power bi", "tableau", "excel", "tally", "gst", "accounting",
+    "audit", "financial", "crm", "seo", "marketing", "product", "agile", "scrum", "figma",
+    "ui/ux", "testing", "selenium", "playwright", "c++", "c#", ".net", "flutter",
+    "android", "ios", "spark", "airflow", "snowflake", "cybersecurity", "networking",
+    "devops", "sre", "terraform", "golang", "go", "rust", "php", "ruby",
+]
+
+
+def _normalize_degree(raw: str) -> str:
+    low = (raw or "").strip().lower()
+    if not low:
+        return ""
+    for key, patterns in DEGREE_ALIASES.items():
+        if key in low or any(re.search(p, low, re.IGNORECASE) for p in patterns):
+            return key
+    return low
+
+
+def evaluate_notice_for_profile(notice: dict, profile: dict) -> dict:
+    """
+    Evaluate eligibility (Eligible / Not Eligible / Needs Verification) and
+    skill/preference match percentage for a notice against user_profile.
+    Never assumes missing eligibility criteria.
+    """
+    title = notice.get("title", "")
+    summary = notice.get("summary", "")
+    location = notice.get("location", "")
+    blob = f"{title} {summary} {location}"
+    blob_low = blob.lower()
+
+    reasons: list[str] = []
+    has_fail = False
+    has_verify = False
+    has_explicit_pass = False
+
+    # 1. Degree check
+    user_deg_key = _normalize_degree(profile.get("degree", ""))
+    any_grad = bool(re.search(r"\b(any\s+graduate|any\s+degree|all\s+graduates)\b", blob_low))
+    req_degrees = [
+        key for key, pats in DEGREE_ALIASES.items()
+        if any(re.search(p, blob_low, re.IGNORECASE) for p in pats)
+    ]
+    if any_grad:
+        if user_deg_key:
+            has_explicit_pass = True
+            reasons.append("Degree: Any graduate eligible")
+        else:
+            has_verify = True
+            reasons.append("Degree: Any graduate eligible (add your degree to confirm)")
+    elif req_degrees:
+        req_str = ", ".join(DEGREE_LABELS.get(k, k.upper()) for k in req_degrees)
+        if not user_deg_key:
+            has_verify = True
+            reasons.append(f"Degree: Listing mentions {req_str} (add your degree to verify)")
+        elif user_deg_key in req_degrees:
+            has_explicit_pass = True
+            reasons.append(f"Degree: Matches ({DEGREE_LABELS.get(user_deg_key, user_deg_key)})")
+        else:
+            has_fail = True
+            reasons.append(
+                f"Degree mismatch: Requires {req_str}, yours is {profile.get('degree') or user_deg_key}"
+            )
+    else:
+        has_verify = True
+        reasons.append("Degree: Not specified in listing")
+
+    # 2. Graduation year / Batch check
+    batch_years: set[str] = set()
+    for m in re.finditer(r"\b(202[2-9])\s*(?:batch|passout|pass-out|graduates?|grad)\b", blob_low):
+        batch_years.add(m.group(1))
+    for m in re.finditer(r"\b(?:batch|passout|pass-out|class of|graduates?)\s*(?:of|:|-)?\s*(202[2-9])\b", blob_low):
+        batch_years.add(m.group(1))
+
+    user_year = (profile.get("graduation_year") or "").strip()
+    if batch_years:
+        sorted_yrs = ", ".join(sorted(batch_years))
+        if not user_year:
+            has_verify = True
+            reasons.append(f"Batch: Requires {sorted_yrs} (add graduation year to verify)")
+        elif user_year in batch_years:
+            has_explicit_pass = True
+            reasons.append(f"Batch: {user_year} matches")
+        else:
+            has_fail = True
+            reasons.append(f"Batch mismatch: Requires {sorted_yrs}, yours is {user_year}")
+    else:
+        reasons.append("Batch: Not specified in listing")
+
+    # 3. Marks / CGPA / Percentage check
+    cgpa_match = re.search(
+        r"(?:cgpa\s*(?:of|:|>=|>|min(?:imum)?)?\s*(\d(?:\.\d+)?)|(\d(?:\.\d+)?)\s*\+?\s*cgpa)",
+        blob_low,
+    )
+    pct_match = re.search(
+        r"(?:(?:minimum|min|>=|above)\s*(\d{2}(?:\.\d+)?)\s*%|(\d{2}(?:\.\d+)?)\s*%\s*(?:marks|aggregate|or above|minimum|throughout))",
+        blob_low,
+    )
+    req_cgpa = float(cgpa_match.group(1) or cgpa_match.group(2)) if cgpa_match else None
+    req_pct = float(pct_match.group(1) or pct_match.group(2)) if pct_match else None
+
+    raw_marks = (profile.get("marks_value") or "").strip()
+    marks_type = (profile.get("marks_type") or "CGPA").strip()
+    user_marks_num = None
+    if raw_marks:
+        try:
+            user_marks_num = float(raw_marks)
+        except ValueError:
+            user_marks_num = None
+
+    if req_cgpa is not None or req_pct is not None:
+        if user_marks_num is None:
+            has_verify = True
+            req_txt = f"{req_cgpa} CGPA" if req_cgpa is not None else f"{req_pct}%"
+            reasons.append(f"Marks: Requires {req_txt} (add your marks to verify)")
+        else:
+            user_as_pct = user_marks_num * 9.5 if marks_type.lower() == "cgpa" else user_marks_num
+            user_as_cgpa = user_marks_num if marks_type.lower() == "cgpa" else user_marks_num / 9.5
+            passed_marks = True
+            if req_cgpa is not None and user_as_cgpa < req_cgpa:
+                passed_marks = False
+            if req_pct is not None and user_as_pct < req_pct:
+                passed_marks = False
+            req_txt = f"{req_cgpa} CGPA" if req_cgpa is not None else f"{req_pct}%"
+            if passed_marks:
+                has_explicit_pass = True
+                reasons.append(f"Marks: Meets {req_txt}")
+            else:
+                has_fail = True
+                reasons.append(f"Marks below cutoff: Requires {req_txt}, yours is {raw_marks} {marks_type}")
+    else:
+        reasons.append("Marks: Not specified in listing")
+
+    # 4. Experience check
+    try:
+        user_exp = float((profile.get("experience_years") or "0").strip() or "0")
+    except ValueError:
+        user_exp = 0.0
+
+    exp_range = re.search(r"\b(\d+)\s*(?:-|to)\s*(\d+)\s*(?:yrs?|years?)\b", blob_low)
+    exp_plus = re.search(r"\b(\d+)\s*\+\s*(?:yrs?|years?)\b", blob_low)
+    min_exp_req = None
+    if exp_range:
+        min_exp_req = float(exp_range.group(1))
+    elif exp_plus:
+        min_exp_req = float(exp_plus.group(1))
+
+    if min_exp_req is not None:
+        if user_exp >= min_exp_req:
+            has_explicit_pass = True
+            reasons.append(f"Experience: {user_exp:g} yrs meets {min_exp_req:g}+ yrs")
+        else:
+            has_fail = True
+            reasons.append(f"Experience mismatch: Requires {min_exp_req:g}+ yrs, you have {user_exp:g} yrs")
+    elif SENIOR_PATTERNS.search(blob_low) and user_exp < 2:
+        has_fail = True
+        reasons.append("Experience mismatch: Senior/Lead role (you have <2 yrs)")
+    elif FRESHER_PATTERNS.search(blob_low):
+        has_explicit_pass = True
+        reasons.append("Experience: Fresher / Entry / Student friendly")
+    else:
+        reasons.append("Experience: Not specified in listing")
+
+    if has_fail:
+        eligibility = "Not Eligible"
+    elif has_explicit_pass and not has_verify:
+        eligibility = "Eligible"
+    else:
+        eligibility = "Needs Verification"
+
+    # 5. Match Percentage based on skills, preferred roles, work mode & location
+    user_skills = [s.strip().lower() for s in (profile.get("skills") or "").split(",") if s.strip()]
+    pref_roles = [r.strip().lower() for r in (profile.get("preferred_roles") or "").split(",") if r.strip()]
+    pref_locs = [l.strip().lower() for l in (profile.get("preferred_locations") or "").split(",") if l.strip()]
+    pref_wm = (profile.get("preferred_work_mode") or "All").strip()
+
+    job_skills = [sk for sk in SKILL_KEYWORDS if re.search(rf"(?<!\w){re.escape(sk)}(?!\w)", blob_low)]
+    matched_skills = [sk for sk in job_skills if any(us == sk or sk in us or us in sk for us in user_skills)]
+    missing_skills = [sk for sk in job_skills if sk not in matched_skills]
+
+    if job_skills:
+        skill_score = (len(matched_skills) / len(job_skills)) * 70.0
+    else:
+        # Fallback to preferred roles & skill mentions in title/summary
+        role_hits = sum(1 for r in pref_roles if r in blob_low)
+        skill_hits = sum(1 for s in user_skills if s in blob_low)
+        if pref_roles or user_skills:
+            skill_score = min(70.0, (role_hits * 35.0) + (skill_hits * 20.0))
+        else:
+            skill_score = 0.0
+
+    # Work mode fit (15 pts)
+    notice_wm = notice.get("work_mode", "Any")
+    if pref_wm == "All" or notice_wm == pref_wm:
+        wm_score = 15.0
+    elif notice_wm == "Any":
+        wm_score = 7.5
+    else:
+        wm_score = 0.0
+
+    # Location fit (15 pts)
+    loc_low = location.lower()
+    if not pref_locs or notice_wm == "Remote" or "remote" in loc_low or "anywhere" in loc_low:
+        loc_score = 15.0
+    elif any(pl in loc_low for pl in pref_locs):
+        loc_score = 15.0
+    elif loc_low in ("see notice", "career page", "not specified", "telegram update", "telegram group"):
+        loc_score = 7.5
+    else:
+        loc_score = 0.0
+
+    match_percent = int(round(max(0.0, min(100.0, skill_score + wm_score + loc_score))))
+
+    return {
+        "eligibility": eligibility,
+        "eligibility_reasons": reasons,
+        "match_percent": match_percent,
+        "matched_skills": matched_skills,
+        "missing_skills": missing_skills,
+    }
